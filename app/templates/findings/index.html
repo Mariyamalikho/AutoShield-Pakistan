@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+
+{% block title %}Findings Explorer &amp; Risk Engine{% endblock %}
+
+{% block content %}
+<div class="row align-items-center mb-4">
+    <div class="col-md-8">
+        <div class="d-flex align-items-center gap-3">
+            <div class="p-3 rounded-3" style="background-color: var(--teal-glow);">
+                <i class="bi bi-exclamation-triangle fs-3" style="color: var(--teal-primary);"></i>
+            </div>
+            <div>
+                <h1 class="h3 fw-bold mb-1">Unified Findings Explorer</h1>
+                <p class="text-secondary mb-0 small">
+                    Centralized risk assessment and 5-point remediation workflow across all AutoShield auditing modules.
+                </p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4 text-md-end mt-3 mt-md-0">
+        {% if posture.posture_score is not none %}
+        <span class="badge bg-dark border border-info px-3 py-2">
+            Active Posture Score: <strong class="text-info">{{ posture.posture_score }}/100</strong>
+        </span>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Scoring Methodology Transparency Banner -->
+<div class="alert alert-secondary border-secondary bg-dark bg-opacity-50 small mb-4">
+    <strong>{{ methodology.name }}:</strong> {{ methodology.disclaimer }}
+</div>
+
+<!-- Summary Counters -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-2">
+        <div class="card card-cyber text-center py-3">
+            <div class="fs-3 fw-bold text-danger">{{ posture.counts.CRITICAL }}</div>
+            <div class="stat-label">Critical</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-2">
+        <div class="card card-cyber text-center py-3">
+            <div class="fs-3 fw-bold text-warning">{{ posture.counts.HIGH }}</div>
+            <div class="stat-label">High</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-2">
+        <div class="card card-cyber text-center py-3">
+            <div class="fs-3 fw-bold text-info">{{ posture.counts.MEDIUM }}</div>
+            <div class="stat-label">Medium</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-2">
+        <div class="card card-cyber text-center py-3">
+            <div class="fs-3 fw-bold text-primary">{{ posture.counts.LOW }}</div>
+            <div class="stat-label">Low</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-2">
+        <div class="card card-cyber text-center py-3">
+            <div class="fs-3 fw-bold text-white">{{ posture.active_findings }}</div>
+            <div class="stat-label">Active Open</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-2">
+        <div class="card card-cyber text-center py-3">
+            <div class="fs-3 fw-bold text-success">{{ posture.resolved_findings }}</div>
+            <div class="stat-label">Resolved</div>
+        </div>
+    </div>
+</div>
+
+<!-- Filters & Search Form -->
+<div class="card card-cyber mb-4">
+    <div class="card-body">
+        <form method="GET" action="{{ url_for('findings.index') }}" class="row g-2 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label small text-secondary mb-1">Search Keyword</label>
+                <input type="text" name="q" value="{{ filters.q }}" class="form-control form-control-sm bg-dark text-white border-secondary"
+                       placeholder="Title, description, component…">
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small text-secondary mb-1">Severity</label>
+                <select name="severity" class="form-select form-select-sm bg-dark text-white border-secondary">
+                    <option value="">All Severities</option>
+                    {% for sev in severity_levels %}
+                        <option value="{{ sev }}" {{ 'selected' if filters.severity == sev }}>{{ sev }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small text-secondary mb-1">Category</label>
+                <select name="category" class="form-select form-select-sm bg-dark text-white border-secondary">
+                    <option value="">All Categories</option>
+                    {% for cat in categories %}
+                        <option value="{{ cat }}" {{ 'selected' if filters.category == cat }}>{{ cat|capitalize }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small text-secondary mb-1">Status</label>
+                <select name="status" class="form-select form-select-sm bg-dark text-white border-secondary">
+                    <option value="">All Statuses</option>
+                    {% for st in statuses %}
+                        <option value="{{ st }}" {{ 'selected' if filters.status == st }}>{{ st.replace('_', ' ')|title }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-6 col-md-1">
+                <label class="form-label small text-secondary mb-1">From</label>
+                <input type="date" name="date_from" value="{{ filters.date_from }}" class="form-control form-control-sm bg-dark text-white border-secondary">
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-teal btn-sm flex-grow-1">Filter</button>
+                <a href="{{ url_for('findings.index') }}" class="btn btn-outline-cyber btn-sm">Reset</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Findings Table -->
+<div class="card card-cyber">
+    <div class="card-cyber-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-list-check me-2" style="color: var(--teal-primary);"></i>Identified Findings ({{ findings | length }})</span>
+    </div>
+    <div class="card-body p-0">
+        {% if findings %}
+        <div class="table-responsive">
+            <table class="table table-dark table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-3">Severity</th>
+                        <th>Score</th>
+                        <th>Category</th>
+                        <th>Finding &amp; Component</th>
+                        <th>Status</th>
+                        <th>Detected (UTC)</th>
+                        <th class="text-end pe-3">Remediation</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for f in findings %}
+                    <tr>
+                        <td class="ps-3">
+                            {% if f.severity == 'CRITICAL' %}
+                                <span class="badge badge-critical">CRITICAL</span>
+                            {% elif f.severity == 'HIGH' %}
+                                <span class="badge badge-high">HIGH</span>
+                            {% elif f.severity == 'MEDIUM' %}
+                                <span class="badge badge-medium">MEDIUM</span>
+                            {% elif f.severity == 'LOW' %}
+                                <span class="badge badge-low">LOW</span>
+                            {% else %}
+                                <span class="badge badge-info-cyber">{{ f.severity }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="font-monospace small fw-bold">{{ "%.1f"|format(f.risk_score) }}/10</td>
+                        <td><span class="badge bg-secondary text-uppercase">{{ f.category }}</span></td>
+                        <td>
+                            <a href="{{ url_for('findings.detail', finding_id=f.id) }}" class="text-white fw-semibold text-decoration-none small">
+                                {{ f.title }}
+                            </a>
+                            <div class="small font-monospace text-info text-truncate" style="max-width: 340px;" title="{{ f.affected_component }}">
+                                {{ f.affected_component }}
+                            </div>
+                        </td>
+                        <td>
+                            <form method="POST" action="{{ url_for('findings.update_status', finding_id=f.id) }}" class="d-flex gap-1 align-items-center m-0">
+                                {% if csrf_token is defined %}
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                {% endif %}
+                                <input type="hidden" name="next" value="list">
+                                <select name="status" class="form-select form-select-sm bg-dark text-white border-secondary" style="width: 135px;" onchange="this.form.submit()">
+                                    {% for st in statuses %}
+                                        <option value="{{ st }}" {{ 'selected' if f.status == st }}>{{ st.replace('_', ' ')|title }}</option>
+                                    {% endfor %}
+                                </select>
+                            </form>
+                        </td>
+                        <td class="small text-secondary font-monospace">
+                            {{ f.detected_at.strftime('%Y-%m-%d %H:%M') if f.detected_at else '—' }}
+                        </td>
+                        <td class="text-end pe-3">
+                            <a href="{{ url_for('findings.detail', finding_id=f.id) }}" class="btn btn-outline-cyber btn-sm">
+                                <i class="bi bi-tools me-1"></i>5-Point Guide
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-5 text-secondary">
+            <i class="bi bi-shield-check fs-1 opacity-25 d-block mb-2"></i>
+            <p class="mb-0">No findings match the active filters.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
