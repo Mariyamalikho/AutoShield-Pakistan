@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+
+{% block title %}Finding #{{ finding.id }} — Remediation Advisor{% endblock %}
+
+{% block content %}
+<div class="row align-items-center mb-4">
+    <div class="col-md-8">
+        <div class="d-flex align-items-center gap-2 mb-2">
+            {% if finding.severity == 'CRITICAL' %}
+                <span class="badge badge-critical px-3 py-1">CRITICAL</span>
+            {% elif finding.severity == 'HIGH' %}
+                <span class="badge badge-high px-3 py-1">HIGH</span>
+            {% elif finding.severity == 'MEDIUM' %}
+                <span class="badge badge-medium px-3 py-1">MEDIUM</span>
+            {% elif finding.severity == 'LOW' %}
+                <span class="badge badge-low px-3 py-1">LOW</span>
+            {% else %}
+                <span class="badge badge-info-cyber px-3 py-1">{{ finding.severity }}</span>
+            {% endif %}
+            <span class="badge bg-secondary text-uppercase">{{ finding.category }}</span>
+            <span class="badge bg-dark border border-info text-info">AutoShield Score: {{ "%.1f"|format(finding.risk_score) }}/10</span>
+        </div>
+        <h1 class="h3 fw-bold mb-1">{{ finding.title }}</h1>
+        <p class="text-secondary small mb-0">
+            Affected Component: <code class="text-info">{{ finding.affected_component }}</code>
+            &bull; Detected: {{ finding.detected_at.strftime('%Y-%m-%d %H:%M UTC') if finding.detected_at else '—' }}
+        </p>
+    </div>
+    <div class="col-md-4 text-md-end mt-3 mt-md-0">
+        <a href="{{ url_for('findings.index') }}" class="btn btn-outline-cyber btn-sm">
+            <i class="bi bi-arrow-left me-1"></i>All Findings
+        </a>
+    </div>
+</div>
+
+<!-- Review-Only Command Safety Notice -->
+<div class="alert alert-info border-info bg-info bg-opacity-10 d-flex align-items-start gap-3 mb-4 small" role="alert">
+    <i class="bi bi-shield-lock-fill fs-5 mt-1"></i>
+    <div>
+        <strong>Human-in-the-Loop Policy:</strong> Commands shown below are strictly read-only verification snippets
+        presented for review. AutoShield never automatically modifies system configurations or executes remediation commands.
+        &bull; <em>{{ methodology.name }} (Internal score, not an official CVSS score)</em>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- 5-Point Remediation Guide -->
+    <div class="col-lg-8">
+        <div class="card card-cyber mb-4">
+            <div class="card-cyber-header">
+                <i class="bi bi-journal-check me-2" style="color: var(--teal-primary);"></i>5-Point Security Remediation Guide
+            </div>
+            <div class="card-body">
+                <div class="mb-4">
+                    <h6 class="text-info fw-semibold"><span class="badge bg-dark border border-info me-2">1</span>What Was Detected?</h6>
+                    <p class="small text-secondary mb-0">{{ remediation.what_detected }}</p>
+                </div>
+
+                <div class="mb-4">
+                    <h6 class="text-info fw-semibold"><span class="badge bg-dark border border-info me-2">2</span>Why Does It Matter?</h6>
+                    <p class="small text-secondary mb-0">{{ remediation.why_matters }}</p>
+                </div>
+
+                <div class="mb-4">
+                    <h6 class="text-warning fw-semibold"><span class="badge bg-dark border border-warning me-2">3</span>What Could Happen If Ignored?</h6>
+                    <p class="small text-secondary mb-0">{{ remediation.potential_impact }}</p>
+                </div>
+
+                <div class="mb-4">
+                    <h6 class="text-success fw-semibold"><span class="badge bg-dark border border-success me-2">4</span>How Can It Be Fixed?</h6>
+                    <p class="small text-white mb-0">{{ remediation.fix_instructions }}</p>
+                </div>
+
+                <div>
+                    <h6 class="text-info fw-semibold mb-3"><span class="badge bg-dark border border-info me-2">5</span>How Can You Verify the Fix?</h6>
+
+                    <ul class="nav nav-tabs border-secondary mb-3" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active bg-transparent text-white border-secondary" id="win-tab" data-bs-toggle="tab" data-bs-target="#win-cmd" type="button" role="tab">
+                                <i class="bi bi-windows me-1"></i>Windows (PowerShell)
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link bg-transparent text-secondary border-secondary" id="lin-tab" data-bs-toggle="tab" data-bs-target="#lin-cmd" type="button" role="tab">
+                                <i class="bi bi-terminal me-1"></i>Linux (Bash)
+                            </button>
+                        </li>
+                    </ul>
+
+                    <div class="tab-content">
+                        <div class="tab-pane fade show active" id="win-cmd" role="tabpanel">
+                            <div class="input-group">
+                                <input type="text" class="form-control form-control-sm bg-dark text-info font-monospace border-secondary"
+                                       id="winCmdText" value="{{ commands.windows }}" readonly>
+                                <button class="btn btn-outline-cyber btn-sm copy-cmd-btn" type="button" data-target="winCmdText">
+                                    <i class="bi bi-clipboard me-1"></i>Copy
+                                </button>
+                            </div>
+                        </div>
+                        <div class="tab-pane fade" id="lin-cmd" role="tabpanel">
+                            <div class="input-group">
+                                <input type="text" class="form-control form-control-sm bg-dark text-info font-monospace border-secondary"
+                                       id="linCmdText" value="{{ commands.linux }}" readonly>
+                                <button class="btn btn-outline-cyber btn-sm copy-cmd-btn" type="button" data-target="linCmdText">
+                                    <i class="bi bi-clipboard me-1"></i>Copy
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Triage Status & Verification Toggle -->
+    <div class="col-lg-4">
+        <div class="card card-cyber mb-4">
+            <div class="card-cyber-header">
+                <i class="bi bi-check2-square me-2" style="color: var(--teal-primary);"></i>Remediation Status
+            </div>
+            <div class="card-body">
+                <div class="mb-3 small">
+                    <div class="text-secondary">Current State:</div>
+                    <span class="badge {{ 'bg-success' if finding.status == 'remediated' else 'bg-warning text-dark' }} text-uppercase mt-1">
+                        {{ finding.status.replace('_', ' ') }}
+                    </span>
+                    {% if remediation.is_completed and remediation.verified_at %}
+                    <div class="text-success small mt-2">
+                        <i class="bi bi-patch-check me-1"></i>Verified at {{ remediation.verified_at.strftime('%Y-%m-%d %H:%M UTC') }}
+                    </div>
+                    {% endif %}
+                </div>
+
+                <form method="POST" action="{{ url_for('findings.update_status', finding_id=finding.id) }}">
+                    {% if csrf_token is defined %}
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    {% endif %}
+                    <div class="mb-3">
+                        <label for="status" class="form-label small text-secondary">Update Triage Status</label>
+                        <select id="status" name="status" class="form-select bg-dark text-white border-secondary">
+                            {% for st in statuses %}
+                                <option value="{{ st }}" {{ 'selected' if finding.status == st }}>{{ st.replace('_', ' ')|title }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-teal w-100">
+                        <i class="bi bi-save me-1"></i>Save Verification Status
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <div class="card card-cyber">
+            <div class="card-cyber-header">
+                <i class="bi bi-speedometer2 me-2" style="color: var(--teal-primary);"></i>Scoring Rationale
+            </div>
+            <div class="card-body small text-secondary">
+                <p class="mb-2">{{ risk_meta.rationale }}</p>
+                <div class="text-muted">Model: {{ risk_meta.scoring_model }}</div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.querySelectorAll('.copy-cmd-btn').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+        const inp = document.getElementById(this.dataset.target);
+        if (!inp) return;
+        inp.select();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(inp.value);
+        }
+        const original = this.innerHTML;
+        this.innerHTML = '<i class="bi bi-check2 me-1"></i>Copied';
+        setTimeout(() => { this.innerHTML = original; }, 1500);
+    });
+});
+</script>
+{% endblock %}
