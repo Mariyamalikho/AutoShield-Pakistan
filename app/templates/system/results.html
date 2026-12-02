@@ -1,0 +1,356 @@
+{% extends "base.html" %}
+
+{% block title %}System Audit #{{ scan.id }}{% endblock %}
+
+{% block content %}
+<div class="row align-items-center mb-4">
+    <div class="col-md-8">
+        <h1 class="h3 fw-bold mb-1">
+            <i class="bi bi-cpu me-2" style="color: var(--teal-primary);"></i>System Audit Report #{{ scan.id }}
+        </h1>
+        <p class="text-secondary mb-0 small">
+            Host: <code class="text-info">{{ telemetry.get('hostname', scan.target) }}</code>
+            &bull; Platform: {{ telemetry.get('os', 'Unknown') }} {{ telemetry.get('os_release', '') }}
+            &bull; Executed in {{ "%.2f"|format(scan.execution_time_sec) }}s
+        </p>
+    </div>
+    <div class="col-md-4 text-md-end mt-3 mt-md-0">
+        <a href="{{ url_for('system.index') }}" class="btn btn-outline-cyber btn-sm">
+            <i class="bi bi-arrow-left me-1"></i>Back to System Auditor
+        </a>
+    </div>
+</div>
+
+{% if requires_admin %}
+<div class="alert alert-warning border-warning d-flex align-items-start gap-3 mb-4" role="alert">
+    <i class="bi bi-shield-exclamation fs-4 mt-1"></i>
+    <div>
+        <h6 class="fw-bold mb-1">Partial Telemetry — Elevated Privileges Recommended</h6>
+        <p class="mb-0 small">
+            One or more host checks (firewall profiles, privileged processes, or system sockets) encountered
+            access restrictions under the current user context. Re-run AutoShield as Administrator / root
+            and trigger a new audit for full visibility.
+        </p>
+    </div>
+</div>
+{% endif %}
+
+<!-- Host Configuration Summary Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="card card-cyber h-100">
+            <div class="card-body">
+                <div class="stat-label mb-1">Operating System</div>
+                <div class="fw-semibold text-white">{{ telemetry.get('os', 'Unknown') }} {{ telemetry.get('os_release', '') }}</div>
+                <div class="small text-secondary font-monospace">{{ telemetry.get('architecture', '—') }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card card-cyber h-100">
+            <div class="card-body">
+                <div class="stat-label mb-1">System Uptime</div>
+                <div class="fw-semibold text-info fs-5">{{ telemetry.get('uptime_human', '—') }}</div>
+                <div class="small text-secondary">{{ telemetry.get('cpu_logical', 1) }} Logical CPUs ({{ telemetry.get('cpu_percent', 0) }}% load)</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card card-cyber h-100">
+            <div class="card-body">
+                <div class="stat-label mb-1">Memory Utilization</div>
+                <div class="fw-semibold text-white fs-5">{{ telemetry.get('memory_percent', 0) }}%</div>
+                <div class="small text-secondary">{{ telemetry.get('memory_used_gb', 0) }} / {{ telemetry.get('memory_total_gb', 0) }} GB</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card card-cyber h-100">
+            <div class="card-body">
+                <div class="stat-label mb-1">Host Firewall</div>
+                {% set fw_status = firewall_data.get('overall_status', 'unknown') %}
+                <div class="fw-semibold fs-5">
+                    {% if fw_status == 'enabled' %}
+                        <span class="text-success"><i class="bi bi-shield-check me-1"></i>Enabled</span>
+                    {% elif fw_status == 'partial' %}
+                        <span class="text-warning"><i class="bi bi-shield-exclamation me-1"></i>Partial</span>
+                    {% elif fw_status == 'disabled' %}
+                        <span class="text-danger"><i class="bi bi-shield-x me-1"></i>Disabled</span>
+                    {% elif fw_status == 'permission_denied' %}
+                        <span class="text-warning"><i class="bi bi-lock me-1"></i>Restricted</span>
+                    {% else %}
+                        <span class="text-secondary">Unknown</span>
+                    {% endif %}
+                </div>
+                <div class="small text-secondary">{{ firewall_data.get('backend', '—') }}</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Firewall Profiles & Security Services -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-5">
+        <div class="card card-cyber h-100">
+            <div class="card-cyber-header">
+                <i class="bi bi-fire me-2" style="color: var(--teal-primary);"></i>Firewall Profiles
+            </div>
+            <div class="card-body">
+                {% if firewall_data.get('warning') %}
+                    <div class="alert alert-secondary small py-2 mb-3">{{ firewall_data.get('warning') }}</div>
+                {% endif %}
+                {% set profiles = firewall_data.get('profiles', {}) %}
+                {% if profiles %}
+                <div class="list-group list-group-flush">
+                    {% for profile, state in profiles.items() %}
+                    <div class="list-group-item bg-transparent text-white border-secondary-subtle d-flex justify-content-between align-items-center px-0">
+                        <span>{{ profile }} Profile</span>
+                        <span class="badge {{ 'bg-success' if state == 'ON' else 'bg-danger' }}">{{ state }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="text-secondary small mb-0">No firewall profile breakdown available.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card card-cyber h-100">
+            <div class="card-cyber-header">
+                <i class="bi bi-gear-wide-connected me-2" style="color: var(--teal-primary);"></i>Security-Relevant Services
+            </div>
+            <div class="card-body p-0">
+                {% set services = service_data.get('services', []) %}
+                {% if services %}
+                <div class="table-responsive">
+                    <table class="table table-dark table-sm align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th class="ps-3">Service</th>
+                                <th>Status</th>
+                                <th>Expected</th>
+                                <th>Posture</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for svc in services %}
+                            <tr>
+                                <td class="ps-3">
+                                    <div class="small fw-semibold">{{ svc.label }}</div>
+                                    <div class="small text-secondary font-monospace">{{ svc.name }}</div>
+                                </td>
+                                <td><span class="badge bg-secondary">{{ svc.status }}</span></td>
+                                <td class="small text-secondary">{{ svc.expected }}</td>
+                                <td>
+                                    {% if svc.compliant %}
+                                        <span class="badge bg-success bg-opacity-25 text-success">OK</span>
+                                    {% else %}
+                                        <span class="badge badge-high">Review</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="p-3 text-secondary small">No platform service entries collected.</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Findings & Recommendations -->
+<div class="card card-cyber mb-4">
+    <div class="card-cyber-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-exclamation-triangle me-2 text-warning"></i>System Security Findings</span>
+        <span class="badge {{ 'bg-warning text-dark' if findings else 'bg-success' }}">{{ findings | length }}</span>
+    </div>
+    <div class="card-body p-0">
+        {% if findings %}
+        <div class="table-responsive">
+            <table class="table table-dark table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-3">Severity</th>
+                        <th>Finding</th>
+                        <th>Component</th>
+                        <th>Risk</th>
+                        <th>Recommended Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for f in findings %}
+                    <tr>
+                        <td class="ps-3">
+                            {% if f.severity == 'CRITICAL' %}
+                                <span class="badge badge-critical">CRITICAL</span>
+                            {% elif f.severity == 'HIGH' %}
+                                <span class="badge badge-high">HIGH</span>
+                            {% elif f.severity == 'MEDIUM' %}
+                                <span class="badge badge-medium">MEDIUM</span>
+                            {% else %}
+                                <span class="badge badge-low">{{ f.severity }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="fw-semibold small">{{ f.title }}</div>
+                            <div class="text-secondary small">{{ f.description }}</div>
+                        </td>
+                        <td class="font-monospace small text-info">{{ f.affected_component }}</td>
+                        <td class="fw-bold small">{{ f.risk_score }}/10</td>
+                        <td class="small text-secondary">{{ f.remediation_hint or 'Review configuration manually.' }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-4 text-secondary">
+            <i class="bi bi-shield-check fs-2 text-success d-block mb-1"></i>
+            <span class="small">No system configuration or exposure findings flagged in this audit.</span>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Listening Sockets Matrix -->
+<div class="card card-cyber mb-4">
+    <div class="card-cyber-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span>
+            <i class="bi bi-diagram-2 me-2" style="color: var(--teal-primary);"></i>
+            Listening Sockets ({{ socket_data.get('total_listening', 0) }})
+        </span>
+        <span class="small text-secondary">
+            Wildcard (<code>0.0.0.0</code> / <code>::</code>) Bindings:
+            <strong class="text-warning">{{ socket_data.get('wildcard_count', 0) }}</strong>
+        </span>
+    </div>
+    <div class="card-body p-0">
+        {% set sockets = socket_data.get('sockets', []) %}
+        {% if sockets %}
+        <div class="table-responsive" style="max-height: 360px; overflow-y: auto;">
+            <table class="table table-dark table-sm table-hover align-middle mb-0">
+                <thead class="sticky-top">
+                    <tr>
+                        <th class="ps-3">Proto</th>
+                        <th>Bind IP</th>
+                        <th>Port</th>
+                        <th>Scope</th>
+                        <th>Service</th>
+                        <th>PID</th>
+                        <th>Process</th>
+                        <th>Risk</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in sockets %}
+                    <tr>
+                        <td class="ps-3 font-monospace small">{{ s.protocol }}</td>
+                        <td class="font-monospace small {{ 'text-warning' if s.scope == 'wildcard' else 'text-info' }}">{{ s.ip }}</td>
+                        <td class="font-monospace fw-semibold">{{ s.port }}</td>
+                        <td>
+                            {% if s.scope == 'wildcard' %}
+                                <span class="badge bg-warning bg-opacity-25 text-warning">All Interfaces</span>
+                            {% elif s.scope == 'loopback' %}
+                                <span class="badge bg-success bg-opacity-25 text-success">Loopback</span>
+                            {% else %}
+                                <span class="badge bg-info bg-opacity-25 text-info">Interface</span>
+                            {% endif %}
+                        </td>
+                        <td class="small">{{ s.service }}</td>
+                        <td class="font-monospace small text-secondary">{{ s.pid or '—' }}</td>
+                        <td class="small">{{ s.process }}</td>
+                        <td>
+                            {% if s.risk_level == 'CRITICAL' %}
+                                <span class="badge badge-critical">CRITICAL</span>
+                            {% elif s.risk_level == 'HIGH' %}
+                                <span class="badge badge-high">HIGH</span>
+                            {% elif s.risk_level == 'MEDIUM' %}
+                                <span class="badge badge-medium">MEDIUM</span>
+                            {% elif s.risk_level == 'LOW' %}
+                                <span class="badge badge-low">LOW</span>
+                            {% else %}
+                                <span class="badge badge-info-cyber">INFO</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="p-3 text-secondary small">No listening sockets captured.</div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Process Inventory -->
+<div class="card card-cyber">
+    <div class="card-cyber-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span>
+            <i class="bi bi-list-task me-2" style="color: var(--teal-primary);"></i>
+            Running Processes (Top {{ proc_data.get('displayed_count', 0) }} of {{ proc_data.get('total_count', 0) }})
+        </span>
+        <input type="text" id="procSearch" class="form-control form-control-sm bg-dark text-white border-secondary"
+               style="max-width: 240px;" placeholder="Filter process name or user…">
+    </div>
+    <div class="card-body p-0">
+        {% set processes = proc_data.get('processes', []) %}
+        {% if processes %}
+        <div class="table-responsive" style="max-height: 380px; overflow-y: auto;">
+            <table class="table table-dark table-sm table-hover align-middle mb-0" id="processTable">
+                <thead class="sticky-top">
+                    <tr>
+                        <th class="ps-3">PID</th>
+                        <th>Name</th>
+                        <th>User</th>
+                        <th>Status</th>
+                        <th>Memory (MB)</th>
+                        <th>Executable Path</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in processes %}
+                    <tr>
+                        <td class="ps-3 font-monospace small text-secondary">{{ p.pid }}</td>
+                        <td class="small fw-semibold">
+                            {{ p.name }}
+                            {% if p.temp_executable %}
+                                <span class="badge badge-medium ms-1">Temp Path</span>
+                            {% endif %}
+                        </td>
+                        <td class="small text-secondary">{{ p.username }}</td>
+                        <td class="small"><span class="badge bg-secondary">{{ p.status }}</span></td>
+                        <td class="small font-monospace">{{ p.memory_mb }}</td>
+                        <td class="small font-monospace text-secondary text-truncate" style="max-width: 340px;" title="{{ p.exe }}">
+                            {{ p.exe }}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="p-3 text-secondary small">No process entries captured.</div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const procSearch = document.getElementById('procSearch');
+if (procSearch) {
+    procSearch.addEventListener('input', function() {
+        const q = this.value.toLowerCase();
+        document.querySelectorAll('#processTable tbody tr').forEach(function(row) {
+            row.style.display = row.textContent.toLowerCase().includes(q) ? '' : 'none';
+        });
+    });
+}
+</script>
+{% endblock %}
