@@ -35,12 +35,12 @@
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-cyber-link text-secondary" href="#network" title="Module 2: Network Auditor">
+                        <a class="nav-cyber-link {{ 'active' if request.endpoint and request.endpoint.startswith('network.') }}" href="{{ url_for('network.index') }}" title="Module 2: Network Auditor">
                             <i class="bi bi-diagram-3 me-1"></i> Network
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-cyber-link text-secondary" href="#system" title="Module 3: System Auditor">
+                        <a class="nav-cyber-link {{ 'active' if request.endpoint and request.endpoint.startswith('system.') }}" href="{{ url_for('system.index') }}" title="Module 3: System Auditor">
                             <i class="bi bi-cpu me-1"></i> System
                         </a>
                     </li>
