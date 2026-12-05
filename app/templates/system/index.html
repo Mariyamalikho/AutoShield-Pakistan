@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+
+{% block title %}System Security Auditor{% endblock %}
+
+{% block content %}
+<div class="row align-items-center mb-4">
+    <div class="col-md-8">
+        <div class="d-flex align-items-center gap-3">
+            <div class="p-3 rounded-3" style="background-color: var(--teal-glow);">
+                <i class="bi bi-cpu fs-3" style="color: var(--teal-primary);"></i>
+            </div>
+            <div>
+                <h1 class="h3 fw-bold mb-1">System Security Auditor</h1>
+                <p class="text-secondary mb-0 small">
+                    Read-only inspection of host OS telemetry, running processes, listening sockets, and firewall posture.
+                </p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4 text-md-end mt-3 mt-md-0">
+        {% if system_meta.is_admin %}
+            <span class="badge bg-success bg-opacity-25 text-success border border-success px-3 py-2">
+                <i class="bi bi-shield-check me-1"></i> Elevated Privileges Active
+            </span>
+        {% else %}
+            <span class="badge bg-warning bg-opacity-25 text-warning border border-warning px-3 py-2">
+                <i class="bi bi-shield-exclamation me-1"></i> Standard User Context
+            </span>
+        {% endif %}
+    </div>
+</div>
+
+{% if not system_meta.is_admin %}
+<div class="alert alert-warning border-warning d-flex align-items-start gap-3 mb-4" role="alert">
+    <i class="bi bi-exclamation-triangle-fill fs-4 mt-1"></i>
+    <div>
+        <h6 class="fw-bold mb-1">Limited Inspection Privileges Detected</h6>
+        <p class="mb-1 small">
+            AutoShield is currently running without Administrator/root rights. Some system process paths,
+            privileged listening sockets, and firewall configuration details may report <em>Access Denied</em>.
+        </p>
+        <p class="mb-0 small text-muted">
+            For complete local telemetry, restart the server from an elevated Administrator PowerShell (Windows)
+            or with <code>sudo</code> (Linux), then run a fresh system audit.
+        </p>
+    </div>
+</div>
+{% endif %}
+
+<div class="row g-4">
+    <!-- Launch Audit Card -->
+    <div class="col-lg-5">
+        <div class="card card-cyber h-100">
+            <div class="card-cyber-header d-flex align-items-center">
+                <i class="bi bi-clipboard2-pulse me-2" style="color: var(--teal-primary);"></i>
+                <span>Host Inspection Scope</span>
+            </div>
+            <div class="card-body">
+                <div class="mb-3 p-3 rounded-2 border border-secondary-subtle" style="background-color: rgba(255,255,255,0.02);">
+                    <div class="row g-2 small">
+                        <div class="col-5 text-secondary">Hostname:</div>
+                        <div class="col-7 font-monospace text-white">{{ system_meta.hostname }}</div>
+                        <div class="col-5 text-secondary">Platform:</div>
+                        <div class="col-7 text-white">{{ system_meta.os }} {{ system_meta.os_release }}</div>
+                        <div class="col-5 text-secondary">Architecture:</div>
+                        <div class="col-7 font-monospace text-white">{{ system_meta.architecture }}</div>
+                    </div>
+                </div>
+
+                <ul class="list-unstyled small text-secondary mb-4">
+                    <li class="mb-2"><i class="bi bi-check2-circle text-success me-2"></i>OS version, uptime, CPU, RAM &amp; disk telemetry</li>
+                    <li class="mb-2"><i class="bi bi-check2-circle text-success me-2"></i>Process inventory (PID, executable path, memory) — excludes secrets &amp; env</li>
+                    <li class="mb-2"><i class="bi bi-check2-circle text-success me-2"></i>Listening TCP/UDP sockets &amp; wildcard (<code>0.0.0.0</code>) risk checks</li>
+                    <li class="mb-2"><i class="bi bi-check2-circle text-success me-2"></i>Read-only host firewall &amp; security service state inspection</li>
+                </ul>
+
+                <form method="POST" action="{{ url_for('system.run_audit') }}" id="systemAuditForm">
+                    {% if csrf_token is defined %}
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    {% endif %}
+
+                    <div class="mb-3 p-3 rounded-2 border border-info bg-info bg-opacity-10">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="authorised" name="authorised" value="1" required>
+                            <label class="form-check-label small" for="authorised">
+                                I confirm authorisation to inspect this host's local configuration.
+                                This audit is strictly <strong>read-only</strong> and makes no system modifications.
+                            </label>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-teal w-100 py-2" id="runAuditBtn">
+                        <i class="bi bi-play-circle me-2"></i>Run Local System Audit
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent System Audits -->
+    <div class="col-lg-7">
+        <div class="card card-cyber h-100">
+            <div class="card-cyber-header d-flex align-items-center justify-content-between">
+                <span><i class="bi bi-clock-history me-2" style="color: var(--teal-primary);"></i>Recent System Audits</span>
+                <span class="badge bg-secondary">{{ recent_audits | length }}</span>
+            </div>
+            <div class="card-body p-0">
+                {% if recent_audits %}
+                <div class="table-responsive">
+                    <table class="table table-dark table-hover align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th class="ps-3">Audit ID</th>
+                                <th>Host</th>
+                                <th>Duration</th>
+                                <th>Findings</th>
+                                <th>Timestamp (UTC)</th>
+                                <th class="text-end pe-3">Report</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for audit in recent_audits %}
+                            <tr>
+                                <td class="ps-3 font-monospace small">#{{ audit.id }}</td>
+                                <td class="font-monospace small text-info">{{ audit.target }}</td>
+                                <td class="small text-secondary">{{ "%.2f"|format(audit.execution_time_sec) }}s</td>
+                                <td>
+                                    {% set f_count = audit.findings.count() %}
+                                    <span class="badge {{ 'bg-warning text-dark' if f_count > 0 else 'bg-success' }}">
+                                        {{ f_count }}
+                                    </span>
+                                </td>
+                                <td class="small text-secondary">
+                                    {{ audit.started_at.strftime('%Y-%m-%d %H:%M') if audit.started_at else '—' }}
+                                </td>
+                                <td class="text-end pe-3">
+                                    <a href="{{ url_for('system.view_audit', scan_id=audit.id) }}" class="btn btn-outline-cyber btn-sm">
+                                        <i class="bi bi-eye me-1"></i>View
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-5 text-secondary">
+                    <i class="bi bi-cpu fs-1 opacity-25 d-block mb-2"></i>
+                    <p class="mb-0">No system audits recorded yet. Run your first host audit to establish a baseline.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.getElementById('systemAuditForm').addEventListener('submit', function() {
+    var btn = document.getElementById('runAuditBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Inspecting Host…';
+});
+</script>
+{% endblock %}
