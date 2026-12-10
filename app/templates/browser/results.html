@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+
+{% block title %}Browser Extension Audit #{{ scan.id }}{% endblock %}
+
+{% block content %}
+<div class="row align-items-center mb-4">
+    <div class="col-md-8">
+        <h1 class="h3 fw-bold mb-1">
+            <i class="bi bi-window-sidebar me-2" style="color: var(--teal-primary);"></i>Browser Extension Audit #{{ scan.id }}
+        </h1>
+        <p class="text-secondary mb-0 small">
+            Host: <code class="text-info">{{ scan.target }}</code>
+            &bull; Profiles Scanned: {{ report.get('profiles_scanned', 0) }}
+            &bull; Extensions Found: {{ report.get('total_extensions', 0) }}
+        </p>
+    </div>
+    <div class="col-md-4 text-md-end mt-3 mt-md-0">
+        <a href="{{ url_for('browser.index') }}" class="btn btn-outline-cyber btn-sm">
+            <i class="bi bi-arrow-left me-1"></i>Back to Browser Auditor
+        </a>
+    </div>
+</div>
+
+<!-- Summary Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="card card-cyber text-center py-3">
+            <div class="fs-2 fw-bold text-info">{{ report.get('total_extensions', 0) }}</div>
+            <div class="stat-label">Total Extensions</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card card-cyber text-center py-3">
+            <div class="fs-2 fw-bold text-danger">{{ severity_counts.get('HIGH', 0) }}</div>
+            <div class="stat-label">High Review</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card card-cyber text-center py-3">
+            <div class="fs-2 fw-bold text-warning">{{ severity_counts.get('MEDIUM', 0) }}</div>
+            <div class="stat-label">Medium Review</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card card-cyber text-center py-3">
+            <div class="fs-2 fw-bold text-success">{{ severity_counts.get('LOW', 0) + severity_counts.get('INFO', 0) }}</div>
+            <div class="stat-label">Low / Info</div>
+        </div>
+    </div>
+</div>
+
+<!-- Extensions Table -->
+<div class="card card-cyber">
+    <div class="card-cyber-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span><i class="bi bi-puzzle me-2" style="color: var(--teal-primary);"></i>Extension Permission Analysis</span>
+        <div class="d-flex gap-2 align-items-center">
+            <input type="text" id="extSearch" class="form-control form-control-sm bg-dark text-white border-secondary"
+                   style="max-width: 220px;" placeholder="Filter name or ID…">
+            <select id="sevFilter" class="form-select form-select-sm bg-dark text-white border-secondary" style="max-width: 140px;">
+                <option value="ALL">All Risks</option>
+                <option value="HIGH">High</option>
+                <option value="MEDIUM">Medium</option>
+                <option value="LOW">Low</option>
+                <option value="INFO">Info</option>
+            </select>
+        </div>
+    </div>
+    <div class="card-body p-0">
+        {% if extensions %}
+        <div class="table-responsive">
+            <table class="table table-dark table-hover align-middle mb-0" id="extTable">
+                <thead>
+                    <tr>
+                        <th class="ps-3">Extension</th>
+                        <th>Browser / Profile</th>
+                        <th>MV</th>
+                        <th>Review Level</th>
+                        <th>Flagged Permissions &amp; Rationale</th>
+                        <th>Remediation Guidance</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for ext in extensions %}
+                    <tr data-severity="{{ ext.severity }}">
+                        <td class="ps-3">
+                            <div class="fw-semibold small">{{ ext.name }}</div>
+                            <div class="font-monospace small text-secondary">{{ ext.extension_id }} (v{{ ext.version }})</div>
+                        </td>
+                        <td class="small">
+                            <div>{{ ext.browser }}</div>
+                            <div class="text-secondary">{{ ext.profile }}</div>
+                        </td>
+                        <td class="font-monospace small">v{{ ext.manifest_version }}</td>
+                        <td>
+                            {% if ext.severity == 'HIGH' %}
+                                <span class="badge badge-high">HIGH ({{ ext.risk_score }})</span>
+                            {% elif ext.severity == 'MEDIUM' %}
+                                <span class="badge badge-medium">MEDIUM ({{ ext.risk_score }})</span>
+                            {% elif ext.severity == 'LOW' %}
+                                <span class="badge badge-low">LOW ({{ ext.risk_score }})</span>
+                            {% else %}
+                                <span class="badge badge-info-cyber">INFO</span>
+                            {% endif %}
+                        </td>
+                        <td class="small" style="max-width: 340px;">
+                            {% if ext.flagged_permissions %}
+                                {% for fp in ext.flagged_permissions %}
+                                <div class="mb-1">
+                                    <span class="badge bg-dark border border-secondary font-monospace">{{ fp.permission }}</span>
+                                    <span class="text-secondary">{{ fp.reason }}</span>
+                                </div>
+                                {% endfor %}
+                            {% else %}
+                                <span class="text-secondary">No sensitive permissions requested.</span>
+                            {% endif %}
+                        </td>
+                        <td class="small text-secondary" style="max-width: 260px;">
+                            {{ ext.remediation_hint }}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-5 text-secondary">
+            <i class="bi bi-puzzle fs-1 opacity-25 d-block mb-2"></i>
+            <p class="mb-0">No Chromium extensions discovered across scanned profiles.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function() {
+    const search = document.getElementById('extSearch');
+    const sevFilter = document.getElementById('sevFilter');
+
+    function applyFilter() {
+        const q = (search ? search.value : '').toLowerCase();
+        const sev = sevFilter ? sevFilter.value : 'ALL';
+        document.querySelectorAll('#extTable tbody tr').forEach(function(row) {
+            const matchText = row.textContent.toLowerCase().includes(q);
+            const matchSev = (sev === 'ALL') || (row.dataset.severity === sev);
+            row.style.display = (matchText && matchSev) ? '' : 'none';
+        });
+    }
+
+    if (search) search.addEventListener('input', applyFilter);
+    if (sevFilter) sevFilter.addEventListener('change', applyFilter);
+})();
+</script>
+{% endblock %}
