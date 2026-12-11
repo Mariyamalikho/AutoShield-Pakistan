@@ -45,12 +45,12 @@
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-cyber-link text-secondary" href="#password" title="Module 4: Password Auditor">
+                        <a class="nav-cyber-link {{ 'active' if request.endpoint and request.endpoint.startswith('password.') }}" href="{{ url_for('password.index') }}" title="Module 4: Password Auditor">
                             <i class="bi bi-key me-1"></i> Passwords
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-cyber-link text-secondary" href="#browser" title="Module 5: Browser Auditor">
+                        <a class="nav-cyber-link {{ 'active' if request.endpoint and request.endpoint.startswith('browser.') }}" href="{{ url_for('browser.index') }}" title="Module 5: Browser Auditor">
                             <i class="bi bi-window-sidebar me-1"></i> Extensions
                         </a>
                     </li>
