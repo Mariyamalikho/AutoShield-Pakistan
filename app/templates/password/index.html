@@ -1,0 +1,356 @@
+{% extends "base.html" %}
+
+{% block title %}Password Policy Auditor{% endblock %}
+
+{% block content %}
+<div class="row align-items-center mb-4">
+    <div class="col-md-8">
+        <div class="d-flex align-items-center gap-3">
+            <div class="p-3 rounded-3" style="background-color: var(--teal-glow);">
+                <i class="bi bi-key fs-3" style="color: var(--teal-primary);"></i>
+            </div>
+            <div>
+                <h1 class="h3 fw-bold mb-1">Password Policy Auditor</h1>
+                <p class="text-secondary mb-0 small">
+                    Zero-knowledge password pattern analyzer and read-only OS lockout &amp; complexity policy inspector.
+                </p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4 text-md-end mt-3 mt-md-0">
+        <span class="badge bg-info bg-opacity-25 text-info border border-info px-3 py-2">
+            <i class="bi bi-incognito me-1"></i> Zero-Knowledge Boundary Enforced
+        </span>
+    </div>
+</div>
+
+<!-- Security Boundary Notice -->
+<div class="alert alert-info border-info bg-info bg-opacity-10 d-flex align-items-start gap-3 mb-4" role="alert">
+    <i class="bi bi-shield-lock fs-4 mt-1"></i>
+    <div class="small">
+        <strong>Strict Credential Privacy Guarantee:</strong> AutoShield never collects real user passwords,
+        never extracts SAM/<code>/etc/shadow</code> hashes, and never persists evaluated test patterns in SQLite or logs.
+        Only structural policy posture metrics (minimum length, lockout limits, complexity flags) are recorded.
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <!-- Ephemeral Pattern / Policy Evaluator -->
+    <div class="col-lg-6">
+        <div class="card card-cyber h-100">
+            <div class="card-cyber-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-calculator me-2" style="color: var(--teal-primary);"></i>Ephemeral Pattern Evaluator</span>
+                <span class="badge bg-secondary">In-Memory Only</span>
+            </div>
+            <div class="card-body">
+                <p class="small text-secondary mb-3">
+                    Test synthetic password patterns (never real production passwords) to evaluate entropy, character diversity,
+                    keyboard walks, and predictable substitutions.
+                </p>
+
+                <form method="POST" action="{{ url_for('password.evaluate_pattern') }}" id="patternForm" autocomplete="off">
+                    {% if csrf_token is defined %}
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    {% endif %}
+                    <div class="mb-3">
+                        <label for="candidate" class="form-label small fw-semibold text-secondary">Synthetic Test Pattern</label>
+                        <div class="input-group">
+                            <input type="password" class="form-control bg-dark text-white border-secondary"
+                                   id="candidate" name="candidate" placeholder="Enter synthetic sample (e.g. Correct-Horse-79!)"
+                                   autocomplete="new-password" required>
+                            <button class="btn btn-outline-cyber" type="button" id="toggleCandidate" title="Show/hide pattern">
+                                <i class="bi bi-eye"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Live Client-Side Preview -->
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between small text-secondary mb-1">
+                            <span>Client Preview (<span id="liveLen">0</span> chars)</span>
+                            <span id="liveLabel" class="fw-semibold">—</span>
+                        </div>
+                        <div class="progress bg-dark" style="height: 6px;">
+                            <div id="liveBar" class="progress-bar" role="progressbar" style="width: 0%;"></div>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-teal w-100">
+                        <i class="bi bi-cpu me-2"></i>Run Ephemeral Entropy Audit
+                    </button>
+                </form>
+
+                {% if eval_result %}
+                <hr class="border-secondary my-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <span class="fw-semibold">Evaluation Result</span>
+                    {% set lbl = eval_result.strength_label %}
+                    <span class="badge {{ 'badge-critical' if lbl in ('WEAK', 'CRITICAL') else ('badge-medium' if lbl == 'FAIR' else ('badge-low' if lbl == 'GOOD' else 'bg-success')) }} px-3 py-2">
+                        {{ lbl }} ({{ eval_result.score_100 }}/100)
+                    </span>
+                </div>
+
+                <div class="row g-2 mb-3 text-center">
+                    <div class="col-4">
+                        <div class="p-2 rounded border border-secondary-subtle">
+                            <div class="small text-secondary">Length</div>
+                            <div class="fw-bold font-monospace">{{ eval_result.length }}</div>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="p-2 rounded border border-secondary-subtle">
+                            <div class="small text-secondary">Shannon Bits</div>
+                            <div class="fw-bold font-monospace text-info">{{ eval_result.shannon_bits }}</div>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="p-2 rounded border border-secondary-subtle">
+                            <div class="small text-secondary">Effective Bits</div>
+                            <div class="fw-bold font-monospace text-warning">{{ eval_result.effective_bits }}</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-flex flex-wrap gap-2 mb-3">
+                    {% for cls_name, present in eval_result.classes.items() %}
+                        <span class="badge {{ 'bg-success bg-opacity-25 text-success' if present else 'bg-secondary bg-opacity-25 text-secondary' }}">
+                            <i class="bi {{ 'bi-check-circle' if present else 'bi-dash-circle' }} me-1"></i>{{ cls_name|capitalize }}
+                        </span>
+                    {% endfor %}
+                </div>
+
+                {% if eval_result.weaknesses %}
+                <div class="mb-3">
+                    <div class="small fw-semibold text-warning mb-1">Detected Pattern Weaknesses</div>
+                    <ul class="small text-secondary mb-0 ps-3">
+                        {% for w in eval_result.weaknesses %}
+                            <li>{{ w }}</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+                {% endif %}
+
+                <div>
+                    <div class="small fw-semibold text-info mb-1">Recommendations</div>
+                    <ul class="small text-secondary mb-0 ps-3">
+                        {% for rec in eval_result.recommendations %}
+                            <li>{{ rec }}</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Local OS Policy Auditor -->
+    <div class="col-lg-6">
+        <div class="card card-cyber h-100">
+            <div class="card-cyber-header">
+                <i class="bi bi-pc-display-horizontal me-2" style="color: var(--teal-primary);"></i>Local OS Password &amp; Lockout Policy
+            </div>
+            <div class="card-body">
+                <p class="small text-secondary mb-3">
+                    Inspect OS-level password length, history, aging, complexity flags, and account lockout thresholds
+                    via native policy interfaces (<code>net accounts</code> / <code>secedit</code> on Windows;
+                    <code>pwquality.conf</code> / <code>login.defs</code> / PAM on Linux).
+                </p>
+
+                <form method="POST" action="{{ url_for('password.audit_policy') }}" class="mb-4">
+                    {% if csrf_token is defined %}
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    {% endif %}
+                    <div class="mb-3 p-3 rounded-2 border border-info bg-info bg-opacity-10">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" id="authorised" name="authorised" value="1" required>
+                            <label class="form-check-label small" for="authorised">
+                                I confirm authorisation to inspect local OS password policy configuration (read-only).
+                            </label>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-outline-cyber w-100">
+                        <i class="bi bi-shield-check me-2"></i>Audit Local OS Password Policy
+                    </button>
+                </form>
+
+                {% if policy_report %}
+                <div class="border-top border-secondary pt-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="fw-semibold small">
+                            Audit #{{ selected_scan.id }} &bull; Source: <code>{{ policy_report.get('source', 'N/A') }}</code>
+                        </span>
+                        <span class="badge bg-secondary text-uppercase">{{ policy_report.get('platform', 'unknown') }}</span>
+                    </div>
+
+                    {% if policy_report.get('warning') %}
+                    <div class="alert alert-warning small py-2 mb-3">
+                        <i class="bi bi-exclamation-triangle me-1"></i>{{ policy_report.get('warning') }}
+                    </div>
+                    {% endif %}
+
+                    {% set pol = policy_report.get('policy', {}) %}
+                    <div class="table-responsive mb-3">
+                        <table class="table table-dark table-sm mb-0">
+                            <tbody>
+                                <tr>
+                                    <td class="text-secondary small">Minimum Password Length</td>
+                                    <td class="font-monospace small text-end">{{ pol.get('min_password_length') if pol.get('min_password_length') is not none else 'Not Set' }}</td>
+                                </tr>
+                                <tr>
+                                    <td class="text-secondary small">Complexity Required</td>
+                                    <td class="font-monospace small text-end">
+                                        {% if pol.get('complexity_enabled') is true %}Enabled
+                                        {% elif pol.get('complexity_enabled') is false %}Disabled
+                                        {% else %}Unknown (Admin Needed){% endif %}
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td class="text-secondary small">Lockout Threshold</td>
+                                    <td class="font-monospace small text-end">{{ pol.get('lockout_threshold') if pol.get('lockout_threshold') is not none else 'Disabled / Never' }}</td>
+                                </tr>
+                                <tr>
+                                    <td class="text-secondary small">Password History Length</td>
+                                    <td class="font-monospace small text-end">{{ pol.get('password_history_length') if pol.get('password_history_length') is not none else 'Not Set' }}</td>
+                                </tr>
+                                <tr>
+                                    <td class="text-secondary small">Max Password Age (Days)</td>
+                                    <td class="font-monospace small text-end">{{ pol.get('max_password_age_days') if pol.get('max_password_age_days') is not none else 'Unlimited' }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    {% if policy_findings %}
+                    <div class="small fw-semibold text-warning mb-2">Policy Compliance Findings ({{ policy_findings | length }})</div>
+                    <ul class="list-group list-group-flush">
+                        {% for pf in policy_findings %}
+                        <li class="list-group-item bg-transparent text-white border-secondary-subtle px-0 py-2">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <strong class="small">{{ pf.title }}</strong>
+                                <span class="badge {{ 'badge-high' if pf.severity == 'HIGH' else ('badge-medium' if pf.severity == 'MEDIUM' else 'badge-low') }}">{{ pf.severity }}</span>
+                            </div>
+                            <div class="small text-secondary mt-1">{{ pf.remediation_hint }}</div>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Default Credential Hardening Checklist & Recent OS Policy Audits -->
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="card card-cyber h-100">
+            <div class="card-cyber-header">
+                <i class="bi bi-list-check me-2" style="color: var(--teal-primary);"></i>Default Credential Hardening Checklist
+            </div>
+            <div class="card-body small text-secondary">
+                <ul class="mb-0 ps-3">
+                    <li class="mb-2">Rotate factory-default credentials on routers, Wi-Fi access points, CCTV DVRs, and database admin panels before deployment.</li>
+                    <li class="mb-2">Disable unused built-in accounts (e.g., <code>Guest</code>, default <code>admin</code>) and enforce role-separated administrator accounts.</li>
+                    <li class="mb-2">Enforce Multi-Factor Authentication (MFA) for email, VPN, cloud consoles, and remote desktop access.</li>
+                    <li>Store organizational secrets in an audited password manager rather than shared spreadsheets or browser plaintext notes.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card card-cyber h-100">
+            <div class="card-cyber-header">
+                <i class="bi bi-clock-history me-2" style="color: var(--teal-primary);"></i>Recent OS Policy Audits
+            </div>
+            <div class="card-body p-0">
+                {% if recent_audits %}
+                <div class="table-responsive">
+                    <table class="table table-dark table-hover align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th class="ps-3">Audit ID</th>
+                                <th>Host</th>
+                                <th>Findings</th>
+                                <th>Date (UTC)</th>
+                                <th class="text-end pe-3">View</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for a in recent_audits %}
+                            <tr>
+                                <td class="ps-3 font-monospace small">#{{ a.id }}</td>
+                                <td class="font-monospace small text-info">{{ a.target }}</td>
+                                <td><span class="badge bg-secondary">{{ a.findings.count() }}</span></td>
+                                <td class="small text-secondary">{{ a.started_at.strftime('%Y-%m-%d %H:%M') if a.started_at else '—' }}</td>
+                                <td class="text-end pe-3">
+                                    <a href="{{ url_for('password.view_policy', scan_id=a.id) }}" class="btn btn-outline-cyber btn-sm">Inspect</a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="text-center py-4 text-secondary small">
+                    No OS password policy audits executed yet.
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function() {
+    const inp = document.getElementById('candidate');
+    const toggleBtn = document.getElementById('toggleCandidate');
+    const liveLen = document.getElementById('liveLen');
+    const liveLabel = document.getElementById('liveLabel');
+    const liveBar = document.getElementById('liveBar');
+
+    if (toggleBtn && inp) {
+        toggleBtn.addEventListener('click', function() {
+            const isPwd = inp.type === 'password';
+            inp.type = isPwd ? 'text' : 'password';
+            toggleBtn.innerHTML = isPwd ? '<i class="bi bi-eye-slash"></i>' : '<i class="bi bi-eye"></i>';
+        });
+    }
+
+    if (inp) {
+        inp.addEventListener('input', function() {
+            const v = this.value || '';
+            liveLen.textContent = v.length;
+            let classes = 0;
+            if (/[a-z]/.test(v)) classes++;
+            if (/[A-Z]/.test(v)) classes++;
+            if (/[0-9]/.test(v)) classes++;
+            if (/[^A-Za-z0-9]/.test(v)) classes++;
+
+            const score = Math.min(100, v.length * 5 + classes * 10);
+            liveBar.style.width = score + '%';
+            liveBar.className = 'progress-bar';
+
+            if (!v.length) {
+                liveLabel.textContent = '—';
+            } else if (v.length < 8 || score < 35) {
+                liveLabel.textContent = 'Weak';
+                liveBar.classList.add('bg-danger');
+            } else if (v.length < 12 || score < 60) {
+                liveLabel.textContent = 'Fair';
+                liveBar.classList.add('bg-warning');
+            } else if (score < 85) {
+                liveLabel.textContent = 'Good';
+                liveBar.classList.add('bg-info');
+            } else {
+                liveLabel.textContent = 'Strong';
+                liveBar.classList.add('bg-success');
+            }
+        });
+    }
+})();
+</script>
+{% endblock %}
