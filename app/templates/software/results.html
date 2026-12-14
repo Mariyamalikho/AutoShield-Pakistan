@@ -1,0 +1,197 @@
+{% extends "base.html" %}
+
+{% block title %}Software Inventory Audit #{{ scan.id }}{% endblock %}
+
+{% block content %}
+<div class="row align-items-center mb-4">
+    <div class="col-md-8">
+        <h1 class="h3 fw-bold mb-1">
+            <i class="bi bi-box-seam me-2" style="color: var(--teal-primary);"></i>Software Inventory Audit #{{ scan.id }}
+        </h1>
+        <p class="text-secondary mb-0 small">
+            Host: <code class="text-info">{{ scan.target }}</code>
+            &bull; OS Source: {{ report.get('os_source', 'N/A') }} ({{ report.get('os_count', 0) }})
+            &bull; Python {{ report.get('python_version', '') }} Packages: {{ report.get('python_count', 0) }}
+        </p>
+    </div>
+    <div class="col-md-4 text-md-end mt-3 mt-md-0">
+        <a href="{{ url_for('software.index') }}" class="btn btn-outline-cyber btn-sm">
+            <i class="bi bi-arrow-left me-1"></i>Back to Software Auditor
+        </a>
+    </div>
+</div>
+
+<!-- Provenance Banner -->
+<div class="alert alert-secondary border-secondary bg-dark bg-opacity-50 small mb-4">
+    <strong>Advisory Intelligence:</strong> {{ report.get('intelligence_source', 'Local Snapshot') }}
+    &bull; <strong>Last Updated:</strong> <code>{{ report.get('intelligence_last_updated', 'Unknown') }}</code>
+    <div class="text-secondary mt-1">{{ report.get('intelligence_disclaimer', '') }}</div>
+</div>
+
+<!-- Summary Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="card card-cyber text-center py-3">
+            <div class="fs-2 fw-bold text-info">{{ report.get('total_items', 0) }}</div>
+            <div class="stat-label">Total Cataloged</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card card-cyber text-center py-3">
+            <div class="fs-2 fw-bold text-danger">{{ status_counts.get('known_vulnerable', 0) }}</div>
+            <div class="stat-label">Known Vulnerable</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card card-cyber text-center py-3">
+            <div class="fs-2 fw-bold text-warning">{{ status_counts.get('outdated_warning', 0) }}</div>
+            <div class="stat-label">Deprecated / Outdated</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card card-cyber text-center py-3">
+            <div class="fs-2 fw-bold text-success">{{ status_counts.get('no_advisory_matched', 0) }}</div>
+            <div class="stat-label">No Local CVE Hit</div>
+        </div>
+    </div>
+</div>
+
+<!-- Filterable Software Table -->
+<div class="card card-cyber">
+    <div class="card-cyber-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span><i class="bi bi-table me-2" style="color: var(--teal-primary);"></i>Installed Software &amp; Packages</span>
+        <div class="d-flex flex-wrap gap-2">
+            <input type="text" id="swSearch" class="form-control form-control-sm bg-dark text-white border-secondary"
+                   style="min-width: 190px;" placeholder="Search software or CVE…">
+            <select id="publisherFilter" class="form-select form-select-sm bg-dark text-white border-secondary" style="max-width: 180px;">
+                <option value="ALL">All Publishers</option>
+                {% for pub in publishers %}
+                    <option value="{{ pub|lower }}">{{ pub }}</option>
+                {% endfor %}
+            </select>
+            <select id="statusFilter" class="form-select form-select-sm bg-dark text-white border-secondary" style="max-width: 170px;">
+                <option value="ALL">All Statuses</option>
+                <option value="known_vulnerable">Known Vulnerable</option>
+                <option value="outdated_warning">Deprecated / Outdated</option>
+                <option value="no_advisory_matched">No Advisory Matched</option>
+            </select>
+            <select id="sevFilter" class="form-select form-select-sm bg-dark text-white border-secondary" style="max-width: 135px;">
+                <option value="ALL">All Severities</option>
+                <option value="CRITICAL">Critical</option>
+                <option value="HIGH">High</option>
+                <option value="MEDIUM">Medium</option>
+                <option value="LOW">Low</option>
+                <option value="INFO">Info</option>
+            </select>
+        </div>
+    </div>
+    <div class="card-body p-0">
+        {% if items %}
+        <div class="table-responsive" style="max-height: 540px; overflow-y: auto;">
+            <table class="table table-dark table-hover align-middle mb-0" id="swTable">
+                <thead class="sticky-top">
+                    <tr>
+                        <th class="ps-3">Software / Package</th>
+                        <th>Version</th>
+                        <th>Ecosystem</th>
+                        <th>Publisher</th>
+                        <th>Status</th>
+                        <th>Severity</th>
+                        <th>Advisory / Remediation</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in items %}
+                    <tr data-publisher="{{ (item.publisher or 'unknown')|lower }}"
+                        data-status="{{ item.advisory_status }}"
+                        data-severity="{{ item.severity }}">
+                        <td class="ps-3">
+                            <div class="fw-semibold small">{{ item.name }}</div>
+                            <div class="small text-secondary font-monospace text-truncate" style="max-width: 240px;" title="{{ item.install_location }}">
+                                {{ item.install_location }}
+                            </div>
+                        </td>
+                        <td class="font-monospace small">{{ item.version }}</td>
+                        <td><span class="badge bg-secondary text-uppercase">{{ item.ecosystem }}</span></td>
+                        <td class="small text-secondary text-truncate" style="max-width: 160px;" title="{{ item.publisher }}">{{ item.publisher }}</td>
+                        <td>
+                            {% if item.advisory_status == 'known_vulnerable' %}
+                                <span class="badge badge-critical">Known Vulnerable</span>
+                            {% elif item.advisory_status == 'outdated_warning' %}
+                                <span class="badge badge-medium">Outdated / Deprecated</span>
+                            {% else %}
+                                <span class="badge bg-success bg-opacity-25 text-success">No Advisory Matched</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if item.severity == 'CRITICAL' %}
+                                <span class="badge badge-critical">CRITICAL</span>
+                            {% elif item.severity == 'HIGH' %}
+                                <span class="badge badge-high">HIGH</span>
+                            {% elif item.severity == 'MEDIUM' %}
+                                <span class="badge badge-medium">MEDIUM</span>
+                            {% elif item.severity == 'LOW' %}
+                                <span class="badge badge-low">LOW</span>
+                            {% else %}
+                                <span class="badge badge-info-cyber">INFO</span>
+                            {% endif %}
+                        </td>
+                        <td class="small" style="max-width: 300px;">
+                            {% if item.matched_cves %}
+                                <div class="fw-semibold text-danger">{{ item.matched_cves | join(', ') }}</div>
+                            {% endif %}
+                            <div class="text-secondary">{{ item.advisory_note }}</div>
+                            {% if item.advisory_status != 'no_advisory_matched' %}
+                            <button class="btn btn-link btn-sm p-0 text-info text-decoration-none mt-1"
+                                    type="button" data-bs-toggle="collapse" data-bs-target="#rem-{{ loop.index }}">
+                                <i class="bi bi-wrench-adjustable me-1"></i>Remediation advice
+                            </button>
+                            <div class="collapse mt-1 text-white" id="rem-{{ loop.index }}">
+                                {{ item.remediation_hint }}
+                            </div>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-5 text-secondary">
+            <i class="bi bi-box-seam fs-1 opacity-25 d-block mb-2"></i>
+            <p class="mb-0">No software items were returned during this audit.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function() {
+    const search = document.getElementById('swSearch');
+    const pubFilter = document.getElementById('publisherFilter');
+    const statusFilter = document.getElementById('statusFilter');
+    const sevFilter = document.getElementById('sevFilter');
+
+    function applyFilters() {
+        const q = (search ? search.value : '').toLowerCase();
+        const pub = pubFilter ? pubFilter.value : 'ALL';
+        const st = statusFilter ? statusFilter.value : 'ALL';
+        const sev = sevFilter ? sevFilter.value : 'ALL';
+
+        document.querySelectorAll('#swTable tbody tr').forEach(function(row) {
+            const matchText = row.textContent.toLowerCase().includes(q);
+            const matchPub = (pub === 'ALL') || (row.dataset.publisher === pub);
+            const matchStatus = (st === 'ALL') || (row.dataset.status === st);
+            const matchSev = (sev === 'ALL') || (row.dataset.severity === sev);
+            row.style.display = (matchText && matchPub && matchStatus && matchSev) ? '' : 'none';
+        });
+    }
+
+    [search, pubFilter, statusFilter, sevFilter].forEach(function(el) {
+        if (el) el.addEventListener(el === search ? 'input' : 'change', applyFilters);
+    });
+})();
+</script>
+{% endblock %}

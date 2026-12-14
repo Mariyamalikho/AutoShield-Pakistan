@@ -81,6 +81,12 @@ def create_app(config_name: str | None = None) -> Flask:
     except ImportError:
         pass
 
+    try:
+        from app.routes.software import software_bp
+        app.register_blueprint(software_bp)
+    except ImportError:
+        pass
+
     # Error handlers
     @app.errorhandler(404)
     def not_found_error(error):
