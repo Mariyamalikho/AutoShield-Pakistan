@@ -1,0 +1,128 @@
+{
+  "schema_version": "1.0",
+  "source": "AutoShield Local Advisory Snapshot (curated from NVD / OSV / PyPI Advisory public records)",
+  "last_updated": "2026-12-15",
+  "disclaimer": "Offline advisory matching checks only against this local snapshot date. Absence of a match does not certify that software is free of newly disclosed CVEs.",
+  "advisories": [
+    {
+      "ecosystem": "pypi",
+      "package": "flask",
+      "cve_id": "CVE-2023-30861",
+      "fixed_version": "2.3.2",
+      "severity": "HIGH",
+      "risk_score": 7.5,
+      "summary": "Possible disclosure of permanent session cookie when Vary: Cookie header is omitted behind caching proxies.",
+      "remediation": "Upgrade Flask to >= 2.3.2 (or >= 2.2.5 on the 2.2 branch)."
+    },
+    {
+      "ecosystem": "pypi",
+      "package": "werkzeug",
+      "cve_id": "CVE-2024-34069",
+      "fixed_version": "3.0.3",
+      "severity": "HIGH",
+      "risk_score": 7.5,
+      "summary": "Debugger arbitrary code execution if debugger is enabled and attacker tricks developer into interacting with crafted domain.",
+      "remediation": "Upgrade Werkzeug to >= 3.0.3 and ensure debug mode is disabled outside localhost development."
+    },
+    {
+      "ecosystem": "pypi",
+      "package": "jinja2",
+      "cve_id": "CVE-2024-22195",
+      "fixed_version": "3.1.3",
+      "severity": "MEDIUM",
+      "risk_score": 6.1,
+      "summary": "HTML attribute injection via xmlattr filter when keys contain spaces.",
+      "remediation": "Upgrade Jinja2 to >= 3.1.3."
+    },
+    {
+      "ecosystem": "pypi",
+      "package": "requests",
+      "cve_id": "CVE-2023-32681",
+      "fixed_version": "2.31.0",
+      "severity": "MEDIUM",
+      "risk_score": 6.1,
+      "summary": "Unintended leak of Proxy-Authorization header to destination servers across HTTP redirects.",
+      "remediation": "Upgrade requests to >= 2.31.0."
+    },
+    {
+      "ecosystem": "pypi",
+      "package": "urllib3",
+      "cve_id": "CVE-2023-45803",
+      "fixed_version": "2.0.7",
+      "severity": "MEDIUM",
+      "risk_score": 5.9,
+      "summary": "Request body not stripped after HTTP 303 redirect on POST requests.",
+      "remediation": "Upgrade urllib3 to >= 2.0.7 (or >= 1.26.18 on 1.x)."
+    },
+    {
+      "ecosystem": "pypi",
+      "package": "pyyaml",
+      "cve_id": "CVE-2020-14343",
+      "fixed_version": "5.4",
+      "severity": "CRITICAL",
+      "risk_score": 9.8,
+      "summary": "Arbitrary code execution via yaml.load / FullLoader on untrusted YAML input.",
+      "remediation": "Upgrade PyYAML to >= 5.4 and always use yaml.safe_load() for untrusted inputs."
+    },
+    {
+      "ecosystem": "pypi",
+      "package": "pillow",
+      "cve_id": "CVE-2023-50447",
+      "fixed_version": "10.2.0",
+      "severity": "HIGH",
+      "risk_score": 8.1,
+      "summary": "Arbitrary code execution via ImageMath.eval environment parameter.",
+      "remediation": "Upgrade Pillow to >= 10.2.0."
+    },
+    {
+      "ecosystem": "pypi",
+      "package": "cryptography",
+      "cve_id": "CVE-2024-26130",
+      "fixed_version": "42.0.4",
+      "severity": "HIGH",
+      "risk_score": 7.5,
+      "summary": "NULL pointer dereference when loading PKCS#12 certificates without matching private keys.",
+      "remediation": "Upgrade cryptography to >= 42.0.4."
+    },
+    {
+      "ecosystem": "pypi",
+      "package": "sqlparse",
+      "cve_id": "CVE-2024-4340",
+      "fixed_version": "0.5.0",
+      "severity": "HIGH",
+      "risk_score": 7.5,
+      "summary": "Denial of service via RecursionError on deeply nested SQL statements.",
+      "remediation": "Upgrade sqlparse to >= 0.5.0."
+    },
+    {
+      "ecosystem": "windows",
+      "package": "7-zip",
+      "cve_id": "CVE-2024-11477",
+      "fixed_version": "24.07",
+      "severity": "HIGH",
+      "risk_score": 7.8,
+      "summary": "Integer underflow in Zstandard decompression allowing code execution from crafted archives.",
+      "remediation": "Update 7-Zip to version 24.07 or newer from the official vendor release."
+    },
+    {
+      "ecosystem": "windows",
+      "package": "git",
+      "cve_id": "CVE-2024-32002",
+      "fixed_version": "2.45.1",
+      "severity": "CRITICAL",
+      "risk_score": 9.0,
+      "summary": "Remote code execution during recursive clone of malicious repositories containing symlinks.",
+      "remediation": "Update Git for Windows to >= 2.45.1."
+    },
+    {
+      "ecosystem": "windows",
+      "package": "vlc media player",
+      "cve_id": "CVE-2024-46461",
+      "fixed_version": "3.0.21",
+      "severity": "HIGH",
+      "risk_score": 7.5,
+      "summary": "Integer overflow in MMS module when processing malformed media streams.",
+      "remediation": "Update VLC Media Player to >= 3.0.21."
+    }
+  ]
+}
