@@ -60,7 +60,7 @@
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-cyber-link text-secondary" href="#malware" title="Module 7: Malware Scanner">
+                        <a class="nav-cyber-link {{ 'active' if request.endpoint and request.endpoint.startswith('malware.') }}" href="{{ url_for('malware.index') }}" title="Module 7: Malware Scanner">
                             <i class="bi bi-virus me-1"></i> YARA Scanner
                         </a>
                     </li>
