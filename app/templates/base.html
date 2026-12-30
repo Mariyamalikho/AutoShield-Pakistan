@@ -65,7 +65,7 @@
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-cyber-link text-secondary" href="#findings" title="Module 8: Findings">
+                        <a class="nav-cyber-link {{ 'active' if request.endpoint and request.endpoint.startswith('findings.') }}" href="{{ url_for('findings.index') }}" title="Module 8: Findings">
                             <i class="bi bi-exclamation-triangle me-1"></i> Findings
                         </a>
                     </li>
