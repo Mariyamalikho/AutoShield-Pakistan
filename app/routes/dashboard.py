@@ -6,27 +6,9 @@ from app.models.scan import Scan
 from app.models.asset import Asset
 from app.models.finding import Finding
 from app.models.remediation import Remediation
+from app.modules.risk_engine.scorer import calculate_posture_score, RISK_SCORING_METHODOLOGY
 
 dashboard_bp = Blueprint("dashboard", __name__)
-
-
-def calculate_posture_score(critical: int, high: int, medium: int, low: int, total_scans: int) -> int | None:
-    """
-    Calculate an explainable cyber hygiene score (0-100).
-    Returns None if no scans have been performed yet (empty state).
-    Deductions:
-      Critical: -25 points each
-      High: -10 points each
-      Medium: -4 points each
-      Low: -1 point each
-    Score is bounded between 0 and 100.
-    """
-    if total_scans == 0:
-        return None
-
-    penalty = (critical * 25) + (high * 10) + (medium * 4) + (low * 1)
-    score = max(0, 100 - penalty)
-    return score
 
 
 @dashboard_bp.route("/")
